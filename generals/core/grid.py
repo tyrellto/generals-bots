@@ -156,10 +156,12 @@ def generate_grid(
     castle_val_b = jax.random.randint(keys[5], (), castle_val_range[0], castle_val_range[1])
 
     def place_castle(grid, pos, castle_val, key):
-        reach = bfs_reachable_within_k(grid, pos, 6)             # passable cells within 6, excl. pos
+        # A frontier mountain adjacent to a cell reachable in <=5 steps is
+        # exactly within the paper's BFS radius 6 once converted to a castle.
+        reach = bfs_reachable_within_k(grid, pos, 5)
         reach_incl = reach.at[pos].set(True)
         frontier_mountain = _dilate4(reach_incl) & (grid == -2)  # mountains capturable within ~6
-        empty_reach = reach & (grid == 0)                        # fallback: empty cells within 6
+        empty_reach = bfs_reachable_within_k(grid, pos, 6) & (grid == 0)
         candidates = jnp.where(jnp.any(frontier_mountain), frontier_mountain, empty_reach)
         pos_castle = sample_from_mask(candidates, key)
         return jnp.where(jnp.any(candidates), grid.at[pos_castle].set(castle_val), grid)
